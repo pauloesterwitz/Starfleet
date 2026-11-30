@@ -835,6 +835,10 @@ chat has used the wiki, the side panels and the replay bar stay hidden.
 - **Open.** The page card's **Open** button shows that page's markdown in a panel over
   the map, with the frontmatter folded into "Properties". Wiki links in the text select
   the linked page, and the open panel follows the selection. Esc closes it.
+- **Display.** Sliders for node size, link length, pull along links, push apart,
+  gravity, names and link strength, and four presets: Default, Airy (smaller dots,
+  more room: the least cluttered), Clusters (topics drift apart) and Compact. Kept in
+  the browser; the four force settings lay the map out again from where it is.
 - **Raw.** Shows what waits in the wiki's `.raw` folder (new, changed, in review, done)
   and **Ingest 5 new** queues up to five new files with the wiki MCP server's own
   `wiki_ingest_raw`. The local model handles one file at a time, and an ingest only

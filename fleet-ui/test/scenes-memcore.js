@@ -238,6 +238,13 @@ exports.scenes = [
     await t.tap("#mcrawb"); await t.wait(700);
     await expect(page, "Nothing new, and no ingest possible", () => document.getElementById("mcrwi").disabled && /Nothing new/.test(document.getElementById("mcrwi").textContent));
     await check(page); }},
+  /* Display: presets and sliders for node size, distances, pull and push; kept in localStorage mcCfg */
+  {name: "mc-display", hash: H, variant: "mc-empty", settle: S, run: async (page, t) => {
+    await t.tap("#mccfgb"); await t.wait(400); await check(page); await t.shot("open");
+    await t.tap('#mccfg .pre button[data-p="Airy"]'); await t.wait(3500);
+    await expect(page, "Airy saved and marked", () => JSON.parse(localStorage.getItem("mcCfg")).len === 46 && document.querySelector('#mccfg .pre button[data-p="Airy"]').classList.contains("on"));
+    await t.tap("#mccfgx"); await t.wait(300);
+    await expect(page, "the sheet closed", () => !document.getElementById("mccfg")); await check(page); }},
   {name: "mc-replay-playing", hash: H, settle: S, run: async (page, t) => { await t.tap("#mcplay"); await t.wait(4200); await check(page);
     await expect(page, "the replay to be running", () => document.getElementById("mcplay").textContent === "Pause" && document.querySelectorAll("#mcsegs i.fut").length > 0); }},
   {name: "mc-term", hash: H, settle: S, run: async (page, t) => { await t.tap(seg("sessions")); await t.tap("#mcterms .mcterm"); await t.wait(900); await viewIs(page, "map");

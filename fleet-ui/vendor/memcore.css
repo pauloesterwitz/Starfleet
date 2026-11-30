@@ -150,3 +150,18 @@ body.wiki #wikiview{display:flex;flex-direction:column;height:calc(100vh - 12px)
 @media (max-width:1100px){ body.wiki #wikiview{height:auto} #mc{grid-template-columns:1fr;flex:none} #mcbox{height:70vh;flex:none} #mcchats,#mcterms{max-height:none}
   #mclegend,#mchint.on{display:none} }
 #mcraw .pth{word-break:normal}   /* Raw: a sentence, not a path */
+
+/* Display: the settings card over the top left of the map */
+#mccfg{position:absolute;top:8px;left:8px;z-index:6;width:300px;max-height:calc(100% - 16px);overflow:auto;padding:8px 12px 10px;
+  background:#0b0803f2;border-left:8px solid var(--mauve);box-shadow:0 0 0 2px #000,0 8px 30px #000a}
+#mccfg .hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#mccfg .hd b{flex:1;font-size:18px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mauve)}
+#mccfg button{font:inherit;font-size:11px;font-weight:700;background:var(--grid);color:var(--text);border:0;border-radius:9px;
+  padding:2px 9px;cursor:pointer;letter-spacing:.08em;text-transform:uppercase}
+#mccfg button:hover,#mccfg button.on{background:var(--orange);color:#000}
+#mccfg .pre{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+#mccfg label{display:block;margin:4px 0}
+#mccfg label span{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text)}
+#mccfg label i{font-style:normal;color:var(--orange)}
+#mccfg input[type=range]{width:100%;accent-color:var(--orange);margin:2px 0}
+#mccfg small{display:block;margin-top:6px;font-size:10.5px;color:var(--dim);letter-spacing:.04em}

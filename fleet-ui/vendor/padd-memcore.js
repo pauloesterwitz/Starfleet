@@ -225,6 +225,16 @@ html.kb .p-mcbar{display:none}
 #wikiview :is(#mcdoc,#mcraw){position:fixed;z-index:30;left:var(--sal);right:var(--sar);top:calc(var(--vvt) + var(--sat) + 4px);bottom:auto;width:auto;
   height:calc(var(--vvh) - var(--sat) - 4px);background:var(--ink);box-shadow:none}
 #wikiview :is(#mcdoc,#mcraw) .hd{align-items:center;padding:10px 10px 0 12px}
+/* six pills do not fit one row: Raw and Display sit next to the probe field, the four map pills get the row under it */
+#wikiview #mctools input{order:-4;flex:1 1 0}
+#wikiview #mcrawb,#wikiview #mccfgb{order:-3;flex:0 0 auto;padding:0 14px}
+#wikiview #mctools::before{content:"";order:-2;flex:1 1 100%;height:0}
+/* Display: a sheet over the lower part of the map, so the map stays visible while a slider moves */
+#wikiview #mccfg{top:auto;left:0;right:0;bottom:0;width:auto;max-height:62%;border-left:0;border-top:6px solid var(--mauve);padding:8px 14px 12px;overscroll-behavior:contain}
+#wikiview #mccfg button{height:44px;min-width:64px;padding:0 14px;border-radius:22px;font-size:13px}
+#wikiview #mccfg .pre button{flex:1 1 0}
+#wikiview #mccfg label span{font-size:14px}
+#wikiview #mccfg input[type=range]{height:44px;margin:0}
 #wikiview #mcraw .hd{flex-wrap:wrap;row-gap:8px} #wikiview #mcraw .hd b{flex:1 1 100%}   /* the title on its own line, the three buttons under it */
 #wikiview :is(#mcdoc,#mcraw) .hd b{font-size:22px;line-height:1.1;letter-spacing:.06em;-webkit-user-select:text;user-select:text}
 #wikiview :is(#mcdoc,#mcraw) .hd button{flex:none;height:44px;padding:0 18px;border-radius:22px;background:var(--grid);color:var(--text);font-size:13px;letter-spacing:.1em}

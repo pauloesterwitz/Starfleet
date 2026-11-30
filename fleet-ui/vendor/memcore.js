@@ -21,7 +21,7 @@ const EDGE={r:["related","#c9c"],l:["link","#6f93bd"],s:["source","#a4855f"]};
 const TERMC=["#ff9900","#99ccff","#ffcc66","#cc99cc","#ff9966","#d46ab8"];
 const KIND={ask:"Query",overview:"Scan",search:"Search",related:"Related",read:"Read",answer:"Answer",web:"Web"};
 const C={course:"#f90",hit:"#f90",read:"#fff",readRing:"#9cf",cite:"#d46ab8",rel:"#c9c",dim:"#3a2c18",path:"#fff"};
-const CORE_R=600, KMAX=9, LINK=28, CHARGE=-90, GRAV=.03, DMAX2=300*300, LSTR=1.7, POS="mcPos2", TAU=Math.PI*2;
+const CORE_R=600, KMAX=9, DMAX2=300*300, POS="mcPos2", TAU=Math.PI*2;
 const STOP=new Set(("the a an and or of in on at for to is are was be what which how why do does did my me i you with from about into "+
   "der die das und oder ein eine einen für mit von zu ist sind was wie warum im in auf den dem").split(" "));
 const $=id=>document.getElementById(id);
@@ -33,6 +33,19 @@ const LS={get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.
 const termsOf=q=>[...new Set(String(q||"").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(t=>t.length>1&&!STOP.has(t)))].slice(0,6);
 const has=(n,t)=>n.lt.includes(t)||n.ls.includes(t);
 
+/* Display settings (the Display pill), kept per browser in localStorage mcCfg. size, names and links only redraw;
+   len (link length), pull (spring strength along links), push (repulsion between pages) and grav (pull to the centre) re-run the
+   layout from where the pages are now. */
+const CFG0={size:1,len:28,pull:1.7,push:90,grav:.03,names:1,links:1};
+const CFG_PRESETS={Default:CFG0,
+  Airy:{size:.75,len:46,pull:1.2,push:190,grav:.02,names:.8,links:.75},       /* small dots, room between them: the least cluttered */
+  Clusters:{size:.75,len:22,pull:3.2,push:130,grav:.008,names:1,links:.8},   /* strong links, weak centre: topics drift apart */
+  Compact:{size:.9,len:16,pull:1.7,push:45,grav:.07,names:1.3,links:1}};     /* everything close together, more names */
+const CFG_UI=[["size","Node size",.3,2,.05,"Dot size of every page"],["len","Link length",8,90,1,"How far apart linked pages sit"],
+  ["pull","Pull along links",.2,4,.1,"How strongly linked pages draw each other in"],["push","Push apart",10,400,5,"How strongly every page repels the others"],
+  ["grav","Gravity",0,.12,.002,"How strongly everything is drawn to the centre"],["names","Names",0,3,.1,"How many page names are shown"],
+  ["links","Link strength",0,2,.05,"How visible the link lines are"]];
+let CFG=Object.assign({},CFG0,LS.get("mcCfg",{}));
 let G=null, gSig="", gAt=0, byPath={}, byName={}, trails=[], chatSel=LS.get("mcNoChat",false)?"":null,   /* "": no session on the map, chosen by the user */
     stepHot=null, stepMax=Infinity, sel=null, hov=null;
 let mode=LS.get("mcMode","net")==="core"?"core":"net", coreAmt=mode==="core"?1:0, showLinks=LS.get("mcLinks",true)!==false, showHeat=false;
@@ -57,8 +70,9 @@ function build(){
           <span class="sep"></span>
           <button class="pill" id="mclinks" type="button" title="Draw every link of the wiki">Links</button>
           <button class="pill" id="mcheat" type="button" title="Colour pages by how often Computer consulted them, over all sessions">Heat</button>
-          <span class="sep"></span>
+          <span class="sep brk"></span>
           <button class="pill" id="mcrawb" type="button" title="Sources waiting in the Knowledge DB's .raw folder: see them and ingest the new ones">Raw</button>
+          <button class="pill" id="mccfgb" type="button" title="Node size, distances, pull and push between pages, names and links">Display</button>
           <span class="grow"></span><span id="mcnos" title="Ask Computer about your notes. Its search then shows here: sessions, search terms, an access log and a replay bar.">No Computer session yet</span><span id="mcnote"></span></div>
         <div id="mcbox"><canvas id="mccv"></canvas><canvas id="mcov"></canvas><div id="mccap"></div><div id="mctip"></div>
           <div id="mclegend"></div>
@@ -78,6 +92,7 @@ function build(){
   $("mclinks").onclick=()=>{ showLinks=!showLinks; LS.set("mcLinks",showLinks); pills(); touch(); };
   $("mcnosel").onclick=()=>pickChat("");
   $("mcrawb").onclick=()=>$("mcraw")?closeRaw():openRaw();
+  $("mccfgb").onclick=()=>$("mccfg")?closeCfg():openCfg();
   $("mcheat").onclick=()=>{ showHeat=!showHeat; pills(); touch(); };
   pills();
   $("mczi").onclick=()=>zoomBy(1.5); $("mczo").onclick=()=>zoomBy(1/1.5);
@@ -227,15 +242,15 @@ function startSim(alpha){
   const N=G.nodes, n=N.length, E=G.edges, m=E.length, deg=new Float64Array(n);
   const s={alpha,n,m,X:new Float64Array(n),Y:new Float64Array(n),VX:new Float64Array(n),VY:new Float64Array(n),
     eu:new Int32Array(m),ev:new Int32Array(m),es:new Float64Array(m),eb:new Float64Array(m),R:new Float64Array(n)};
-  N.forEach((p,i)=>{ s.X[i]=p.nx; s.Y[i]=p.ny; s.R[i]=p.r*1.5+1.5; });      /* the room a dot needs at overview zoom */
+  N.forEach((p,i)=>{ s.X[i]=p.nx; s.Y[i]=p.ny; s.R[i]=p.r*1.5*CFG.size+1.5; });      /* the room a dot needs at overview zoom */
   E.forEach(([u,v])=>{ deg[u]++; deg[v]++; });
-  E.forEach(([u,v],i)=>{ s.eu[i]=u; s.ev[i]=v; s.es[i]=Math.min(1,LSTR/Math.min(deg[u],deg[v])); s.eb[i]=deg[u]/(deg[u]+deg[v]); });
+  E.forEach(([u,v],i)=>{ s.eu[i]=u; s.ev[i]=v; s.es[i]=Math.min(1,CFG.pull/Math.min(deg[u],deg[v])); s.eb[i]=deg[u]/(deg[u]+deg[v]); });
   sim=s;
 }
 function simTick(){
   const s=sim,{X,Y,VX,VY,n,m,eu,ev,es,eb,R}=s, a=s.alpha;
   for(let i=0;i<m;i++){ const u=eu[i], v=ev[i]; let dx=X[v]+VX[v]-X[u]-VX[u]||1e-6, dy=Y[v]+VY[v]-Y[u]-VY[u]||1e-6;
-    const d=Math.sqrt(dx*dx+dy*dy), l=(d-LINK)/d*a*es[i]; dx*=l; dy*=l;
+    const d=Math.sqrt(dx*dx+dy*dy), l=(d-CFG.len)/d*a*es[i]; dx*=l; dy*=l;
     VX[v]-=dx*eb[i]; VY[v]-=dy*eb[i]; VX[u]+=dx*(1-eb[i]); VY[u]+=dy*(1-eb[i]); }
   for(let i=0;i<n;i++){ const xi=X[i], yi=Y[i]; let fx=0, fy=0;
     for(let j=i+1;j<n;j++){ let dx=X[j]-xi, dy=Y[j]-yi, d2=dx*dx+dy*dy;
@@ -244,10 +259,10 @@ function simTick(){
       const rr=R[i]+R[j];
       if(d2<rr*rr){ const d=Math.sqrt(d2), q=(rr-d)/d*.3; fx-=dx*q; fy-=dy*q; VX[j]+=dx*q; VY[j]+=dy*q; }   /* dots never sit on each other */
       if(d2<16) d2=16;
-      const f=CHARGE*a/d2; fx+=dx*f; fy+=dy*f; VX[j]-=dx*f; VY[j]-=dy*f; }
+      const f=-CFG.push*a/d2; fx+=dx*f; fy+=dy*f; VX[j]-=dx*f; VY[j]-=dy*f; }
     VX[i]+=fx; VY[i]+=fy; }
   const N=G.nodes;
-  for(let i=0;i<n;i++){ VX[i]=(VX[i]-X[i]*GRAV*a)*.6; VY[i]=(VY[i]-Y[i]*GRAV*a)*.6; X[i]+=VX[i]; Y[i]+=VY[i]; N[i].nx=X[i]; N[i].ny=Y[i]; }
+  for(let i=0;i<n;i++){ VX[i]=(VX[i]-X[i]*CFG.grav*a)*.6; VY[i]=(VY[i]-Y[i]*CFG.grav*a)*.6; X[i]+=VX[i]; Y[i]+=VY[i]; N[i].nx=X[i]; N[i].ny=Y[i]; }
   s.alpha-=s.alpha*.0228;
   if(s.alpha<.004){ sim=null; const o={}; N.forEach(p=>o[p.h]=[Math.round(p.nx*10)/10,Math.round(p.ny*10)/10]); LS.set(POS,o); try{ localStorage.removeItem("mcPos"); }catch(e){} }
 }
@@ -290,7 +305,7 @@ function frame(now){
 }
 function project(){
   const k=cam.k, ox=W/2-cam.x*k, oy=H/2-cam.y*k; O.x=ox; O.y=oy;
-  for(const n of G.nodes){ n.sx=n.x*k+ox; n.sy=n.y*k+oy; n.sr=clamp(n.r*Math.pow(k,.55),1.3,24); n.vis=n.sx>-30&&n.sx<W+30&&n.sy>-30&&n.sy<H+30; }
+  for(const n of G.nodes){ n.sx=n.x*k+ox; n.sy=n.y*k+oy; n.sr=clamp(n.r*CFG.size*Math.pow(k,.55),1,30); n.vis=n.sx>-30&&n.sx<W+30&&n.sy>-30&&n.sy<H+30; }
 }
 /* a link from page a to page b, drawn to fraction p: straight in the network, bent towards the core in the ring layout */
 function seg(ctx,a,b,p){
@@ -319,7 +334,7 @@ function drawBase(){
   const off=(A,B)=>(A.sx<0&&B.sx<0)||(A.sx>W&&B.sx>W)||(A.sy<0&&B.sy<0)||(A.sy>H&&B.sy>H);
   if(showLinks){
     const d=(F?.3:1)*(1-.45*coreAmt), near=clamp((z-1.15)/1.1,0,1);   /* plain links fade in between 115 % and 225 % zoom */
-    const al={l:Math.min(.45,.06+.05*z)*d*near,s:Math.min(.5,.1+.05*z)*d*near,r:Math.min(.7,.12+.08*z)*d};
+    const w=CFG.links, al={l:Math.min(1,Math.min(.45,.06+.05*z)*d*near*w),s:Math.min(1,Math.min(.5,.1+.05*z)*d*near*w),r:Math.min(1,Math.min(.7,.12+.08*z)*d*w)};
     for(const kind of ["l","s","r"]){ if(al[kind]<.01) continue; ctx.beginPath();
       for(const [A,B] of G.ek[kind]) if(!off(A,B)) seg(ctx,A,B,1);
       ctx.strokeStyle=EDGE[kind][1]; ctx.globalAlpha=al[kind]; ctx.lineWidth=kind==="r"?1.1:.8; ctx.stroke(); }
@@ -348,7 +363,7 @@ function drawBase(){
   forced.forEach(n=>{ if(n.vis) label(ctx,n,n===sel?"#fff":TYPES[n.ty][1],13,true); });
   let left=F?30:0;
   if(F) for(const n of G.byW){ if(left<=0) break; if(F.has(n)&&n.vis&&label(ctx,n,TYPES[n.ty][1],12,false)) left--; }
-  left=Math.round(clamp(8*Math.pow(z,1.5),8,60)); let dimLeft=F?Math.round(left*.15):0;
+  left=Math.round(clamp(8*Math.pow(z,1.5),8,60)*CFG.names); let dimLeft=F?Math.round(left*.15):0;
   for(const n of G.byW){ if(left<=0) break; if(!n.vis) continue;
     if(F&&!F.has(n)){ if(dimLeft>0&&label(ctx,n,"#7d6a4f",11,false)){ dimLeft--; left--; } }
     else if(label(ctx,n,TYPES[n.ty][1],11,false)) left--; }
@@ -731,6 +746,33 @@ async function ingestRaw(){
   rawBusy=false; if($("mcraw")) openRaw();
 }
 addEventListener("keydown",e=>{ if(e.key==="Escape"&&$("mcraw")&&view==="wiki"&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) closeRaw(); });
+
+/* Display: sliders and presets for the look of the map (CFG above) */
+let cfgT=0;
+function setCfg(next){
+  const relayout=["len","pull","push","grav","size"].some(k=>next[k]!==undefined&&next[k]!==CFG[k]);
+  Object.assign(CFG,next); LS.set("mcCfg",CFG); dirty=true;
+  if(relayout&&G){ clearTimeout(cfgT); cfgT=setTimeout(()=>{ startSim(.5); if(!userCam) camTo=fitAll(); touch(); },200); }
+  touch();
+}
+function closeCfg(){ const d=$("mccfg"); if(d) d.remove(); $("mccfgb").classList.remove("on"); }
+function openCfg(){
+  let d=$("mccfg");
+  if(!d){ d=document.createElement("div"); d.id="mccfg"; $("mcbox").appendChild(d); }
+  $("mccfgb").classList.add("on");
+  const fmt=(k,v)=>k==="grav"?v.toFixed(3):k==="len"||k==="push"?String(Math.round(v)):v.toFixed(2);
+  const same=p=>Object.keys(CFG0).every(k=>Math.abs(CFG[k]-p[k])<1e-9);
+  d.innerHTML=`<div class="hd"><b>Display</b><button type="button" id="mccfgx" title="Close (Esc)">Close</button></div>
+    <div class="pre">${Object.keys(CFG_PRESETS).map(n=>`<button type="button" data-p="${n}" class="${same(CFG_PRESETS[n])?"on":""}">${n}</button>`).join("")}</div>
+    ${CFG_UI.map(([k,l,a,b,st,t])=>`<label title="${esc(t)}"><span>${l}<i id="mccv-${k}">${fmt(k,CFG[k])}</i></span>
+      <input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${CFG[k]}"></label>`).join("")}
+    <small>Kept in this browser. Link length, pull, push and gravity lay the map out again.</small>`;
+  $("mccfgx").onclick=closeCfg;
+  d.querySelectorAll(".pre button").forEach(b=>b.onclick=()=>{ setCfg(Object.assign({},CFG_PRESETS[b.dataset.p])); openCfg(); });
+  d.querySelectorAll("input[type=range]").forEach(r=>r.oninput=()=>{ const k=r.dataset.k, v=+r.value;
+    $("mccv-"+k).textContent=fmt(k,v); setCfg({[k]:v}); d.querySelectorAll(".pre button").forEach(b=>b.classList.toggle("on",same(CFG_PRESETS[b.dataset.p]))); });
+}
+addEventListener("keydown",e=>{ if(e.key==="Escape"&&$("mccfg")&&view==="wiki"&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) closeCfg(); });
 
 function funnel(t){
   const S=t.steps, u=a=>new Set(a.filter(Boolean)).size;
